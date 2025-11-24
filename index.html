@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COVID-19: Variante XFG "Frankenstein"</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow-x: hidden;
+            overflow-y: auto;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+
+        #video-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #video-container iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        #overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        #volume-control {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: rgba(139, 92, 246, 0.9);
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(139, 92, 246, 0.3);
+        }
+
+        .volume-btn {
+            background: #fff;
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            color: #8b5cf6;
+        }
+
+        .volume-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(255, 255, 255, 0.3);
+        }
+
+        #content-wrapper {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 3;
+            display: flex;
+            pointer-events: none;
+        }
+
+        #info-panel, #diagnostic-panel {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            pointer-events: auto;
+        }
+
+        .section-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            text-align: center;
+            padding: 15px;
+            border-radius: 12px;
+            color: #fff;
+        }
+
+        #info-panel .section-title {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+
+        #diagnostic-panel .section-title {
+            background: linear-gradient(135deg, #f97316, #ea580c);
+        }
+
+        .info-button {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #fff;
+            border: none;
+            padding: 15px 20px;
+            margin-bottom: 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            width: 100%;
+            text-align: left;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+        }
+
+        .info-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.5);
+        }
+
+        .info-content {
+            display: none;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 10px;
+            border-left: 5px solid #10b981;
+            color: #064e3b;
+            line-height: 1.6;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .info-content.active {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .symptom-item {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: #064e3b;
+            border: 2px solid transparent;
+        }
+
+        .symptom-item:hover {
+            transform: translateX(5px);
+            border-color: #f97316;
+        }
+
+        .symptom-item.selected {
+            background: linear-gradient(135deg, #fef3c7, #fde68a);
+            border-color: #f97316;
+        }
+
+        .symptom-checkbox {
+            width: 24px;
+            height: 24px;
+            margin-right: 15px;
+            cursor: pointer;
+            accent-color: #f97316;
+        }
+
+        .symptom-label {
+            flex: 1;
+            font-size: 16px;
+            font-weight: 500;
+        }
+
+        .symptom-points {
+            background: #8b5cf6;
+            color: #fff;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        #score-display {
+            background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+            color: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+        }
+
+        #score-number {
+            font-size: 48px;
+            font-weight: 700;
+            margin: 10px 0;
+        }
+
+        #result-container {
+            display: none;
+            text-align: center;
+            padding: 30px;
+            border-radius: 12px;
+            margin-top: 20px;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        #result-container.positive {
+            background: linear-gradient(135deg, #fef3c7, #fde68a);
+            border: 3px solid #f97316;
+        }
+
+        #result-container.negative {
+            background: linear-gradient(135deg, #d1fae5, #a7f3d0);
+            border: 3px solid #10b981;
+        }
+
+        #frankenstein-image {
+            max-width: 200px;
+            margin: 20px auto;
+            animation: bounce 1s ease infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .disclaimer {
+            background: rgba(239, 68, 68, 0.95);
+            color: #fff;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            font-size: 14px;
+            text-align: center;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4);
+        }
+
+        .result-text {
+            font-size: 24px;
+            font-weight: 700;
+            margin: 15px 0;
+            color: #064e3b;
+        }
+
+        .result-description {
+            font-size: 16px;
+            line-height: 1.6;
+            color: #065f46;
+        }
+
+        @media (max-width: 768px) {
+            #content-wrapper {
+                flex-direction: column;
+            }
+
+            #info-panel, #diagnostic-panel {
+                height: 50vh;
+            }
+
+            .section-title {
+                font-size: 20px;
+                padding: 10px;
+            }
+
+            #volume-control {
+                top: 10px;
+                right: 10px;
+                padding: 10px;
+            }
+
+            .volume-btn {
+                width: 35px;
+                height: 35px;
+                font-size: 16px;
+            }
+        }
+
+        .info-content img {
+            max-width: 100%;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+
+        .info-content h3 {
+            color: #059669;
+            margin: 15px 0 10px 0;
+        }
+
+        .info-content ul {
+            margin-left: 20px;
+        }
+
+        .info-content li {
+            margin-bottom: 8px;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(139, 92, 246, 0.5);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(139, 92, 246, 0.8);
+        }
+    </style>
+</head>
+<body>
+    <!-- Volume Control -->
+    <div id="volume-control" style="display: none;">
+        <button class="volume-btn" onclick="changeVolume(10)" title="Subir volumen">+</button>
+        <button class="volume-btn" onclick="changeVolume(-10)" title="Bajar volumen">−</button>
+    </div>
+
+    <!-- Content Wrapper -->
+    <div id="content-wrapper">
+        <!-- Panel Informativo -->
+        <div id="info-panel">
+            <div class="section-title">📚 Información sobre XFG</div>
+            
+            <button class="info-button" onclick="toggleInfo(0)">🦠 ¿Qué es la variante XFG?</button>
+            <div class="info-content" id="info-0">
+                <img src="https://pplx-res.cloudinary.com/image/upload/v1763962828/search_images/daf589f76c9e980b52a092e1c77e225182cc3ec2.jpg" alt="Virus COVID-19">
+                <h3>Variante XFG (Stratus)</h3>
+                <p>La variante XFG, también conocida como "Stratus" o "Frankenstein", es una recombinación de múltiples linajes del SARS-CoV-2. Se detectó por primera vez en 2025 y se caracteriza por combinar material genético de diferentes variantes previas.</p>
+                <ul>
+                    <li>Sublinaje de Ómicron recombinante</li>
+                    <li>Presente en múltiples países desde julio 2025</li>
+                    <li>Mayor transmisibilidad que variantes anteriores</li>
+                </ul>
+            </div>
+
+            <button class="info-button" onclick="toggleInfo(1)">🧬 ¿Por qué se llama "Frankenstein"?</button>
+            <div class="info-content" id="info-1">
+                <h3>Origen del Nombre</h3>
+                <p>El apodo "Frankenstein" proviene de su naturaleza como variante recombinante, es decir, está "ensamblada" a partir de fragmentos genéticos de diferentes linajes de COVID-19, similar al personaje literario creado a partir de diferentes partes.</p>
+                <ul>
+                    <li>Recombinación genética de múltiples variantes</li>
+                    <li>Combina características de XBB, BA.2 y otros linajes</li>
+                    <li>No indica mayor gravedad, solo su origen recombinante</li>
+                </ul>
+            </div>
+
+            <button class="info-button" onclick="toggleInfo(2)">📋 Síntomas Característicos</button>
+            <div class="info-content" id="info-2">
+                <img src="https://pplx-res.cloudinary.com/image/upload/v1763962828/search_images/2b72b8c8c26f27af61f9f23b4fcdfef53d564d35.jpg" alt="Síntomas COVID">
+                <h3>Síntomas Distintivos de XFG</h3>
+                <p><strong>Síntomas principales:</strong></p>
+                <ul>
+                    <li><strong>Ronquera/disfonía persistente</strong> - Característica distintiva</li>
+                    <li><strong>Dolor facial intenso</strong> - Especialmente en senos paranasales</li>
+                    <li><strong>Fiebre alta</strong> (&gt;38.5°C)</li>
+                </ul>
+                <p><strong>Síntomas secundarios:</strong></p>
+                <ul>
+                    <li>Tos persistente y dolor de garganta</li>
+                    <li>Fatiga extrema y dolor de cabeza</li>
+                    <li>Congestión nasal</li>
+                    <li>Pérdida de gusto/olfato (menos común que en variantes anteriores)</li>
+                </ul>
+            </div>
+
+            <button class="info-button" onclick="toggleInfo(3)">🛡️ Prevención y Cuidados</button>
+            <div class="info-content" id="info-3">
+                <img src="https://pplx-res.cloudinary.com/image/upload/v1763962829/search_images/0cf16ce1000fb9be3553355f180751d8f7e51bbc.jpg" alt="Prevención COVID">
+                <h3>Medidas de Prevención</h3>
+                <ul>
+                    <li><strong>Uso de mascarilla</strong> en espacios cerrados y concurridos</li>
+                    <li><strong>Ventilación adecuada</strong> de ambientes</li>
+                    <li><strong>Higiene de manos</strong> frecuente</li>
+                    <li><strong>Distanciamiento físico</strong> cuando sea posible</li>
+                    <li><strong>Evitar aglomeraciones</strong></li>
+                </ul>
+                <p><strong>Si presenta síntomas:</strong></p>
+                <ul>
+                    <li>Aislamiento inmediato</li>
+                    <li>Contactar a servicios de salud</li>
+                    <li>Realizar prueba diagnóstica</li>
+                    <li>No automedicarse</li>
+                </ul>
+            </div>
+
+            <button class="info-button" onclick="toggleInfo(4)">💉 Vacunación Actualizada</button>
+            <div class="info-content" id="info-4">
+                <h3>Importancia de la Vacunación</h3>
+                <p>Las vacunas actualizadas ofrecen protección contra variantes recombinantes como XFG:</p>
+                <ul>
+                    <li><strong>Vacunas bivalentes 2024-2025</strong> incluyen protección ampliada</li>
+                    <li>Reducen significativamente el riesgo de enfermedad grave</li>
+                    <li>Disminuyen hospitalizaciones en un 60-80%</li>
+                    <li>Especialmente importante en grupos de riesgo</li>
+                </ul>
+                <p><strong>Grupos prioritarios:</strong></p>
+                <ul>
+                    <li>Mayores de 60 años</li>
+                    <li>Personas con comorbilidades</li>
+                    <li>Personal de salud</li>
+                    <li>Inmunodeprimidos</li>
+                </ul>
+            </div>
+
+            <button class="info-button" onclick="toggleInfo(5)">🏥 Cuándo Consultar</button>
+            <div class="info-content" id="info-5">
+                <h3>Señales de Alerta</h3>
+                <p><strong>Consulte inmediatamente si presenta:</strong></p>
+                <ul>
+                    <li>Dificultad respiratoria o falta de aire</li>
+                    <li>Dolor persistente en pecho</li>
+                    <li>Confusión o dificultad para despertar</li>
+                    <li>Labios o rostro azulados</li>
+                    <li>Fiebre que no cede con antipiréticos</li>
+                    <li>Saturación de oxígeno &lt;94%</li>
+                </ul>
+                <p><strong>Grupos de alto riesgo deben consultar ante cualquier síntoma:</strong></p>
+                <ul>
+                    <li>Mayores de 60 años</li>
+                    <li>Personas con diabetes, hipertensión, obesidad</li>
+                    <li>Enfermedades cardíacas o pulmonares crónicas</li>
+                    <li>Inmunodeprimidos</li>
+                </ul>
+            </div>
+
+            <button class="info-button" onclick="openYouTubeVideo()">🎵 Lofi / Música de Fondo</button>
+            <div class="info-content" id="info-6">
+                <h3>Música Lofi COVID</h3>
+                <p>Disfruta de música lofi temática mientras aprendes sobre la variante XFG.</p>
+                <p style="margin-top: 15px;">Haz clic en el botón para reproducir el video en YouTube:</p>
+                <button onclick="openYouTubeVideo()" style="background: linear-gradient(135deg, #10b981, #059669); color: #fff; border: none; padding: 15px 30px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 16px; margin-top: 15px; width: 100%; transition: all 0.3s; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);">
+                    ▶️ Reproducir Música Lofi en YouTube
+                </button>
+                <p style="margin-top: 10px; font-size: 14px; color: #059669; font-style: italic;">Se abrirá en una nueva pestaña</p>
+            </div>
+        </div>
+
+        <!-- Panel Diagnóstico -->
+        <div id="diagnostic-panel">
+            <div class="section-title">🩺 Autoevaluación de Síntomas</div>
+            
+            <div id="score-display">
+                <div style="font-size: 18px; font-weight: 600;">Puntuación Actual</div>
+                <div id="score-number">0</div>
+                <div style="font-size: 14px; opacity: 0.9;">puntos</div>
+            </div>
+
+            <div id="symptoms-list">
+                <div class="symptom-item" onclick="toggleSymptom(this, 2)">
+                    <input type="checkbox" class="symptom-checkbox">
+                    <span class="symptom-label">Ronquera / Disfonía persistente</span>
+                    <span class="symptom-points">2 pts</span>
+                </div>
+
+                <div class="symptom-item" onclick="toggleSymptom(this, 2)">
+                    <input type="checkbox" class="symptom-checkbox">
+                    <span class="symptom-label">Dolor facial intenso</span>
+                    <span class="symptom-points">2 pts</span>
+                </div>
+
+                <div class="symptom-item" onclick="toggleSymptom(this, 2)">
+                    <input type="checkbox" class="symptom-checkbox">
+                    <span class="symptom-label">Fiebre alta (&gt;38.5°C)</span>
+                    <span class="symptom-points">2 pts</span>
+                </div>
+
+                <div class="symptom-item" onclick="toggleSymptom(this, 1)">
+                    <input type="checkbox" class="symptom-checkbox">
+                    <span class="symptom-label">Tos persistente</span>
+                    <span class="symptom-points">1 pt</span>
+                </div>
+
+                <div class="symptom-item" onclick="toggleSymptom(this, 1)">
+                    <input type="checkbox" class="symptom-checkbox">
+                    <span class="symptom-label">Fatiga extrema</span>
+                    <span class="symptom-points">1 pt</span>
+                </div>
+
+                <div class="symptom-item" onclick="toggleSymptom(this, 1)">
+                    <input type="checkbox" class="symptom-checkbox">
+                    <span class="symptom-label">Dolor de garganta</span>
+                    <span class="symptom-points">1 pt</span>
+                </div>
+
+                <div class="symptom-item" onclick="toggleSymptom(this, 1)">
+                    <input type="checkbox" class="symptom-checkbox">
+                    <span class="symptom-label">Congestión nasal</span>
+                    <span class="symptom-points">1 pt</span>
+                </div>
+
+                <div class="symptom-item" onclick="toggleSymptom(this, 1)">
+                    <input type="checkbox" class="symptom-checkbox">
+                    <span class="symptom-label">Dolor de cabeza</span>
+                    <span class="symptom-points">1 pt</span>
+                </div>
+
+                <div class="symptom-item" onclick="toggleSymptom(this, 1)">
+                    <input type="checkbox" class="symptom-checkbox">
+                    <span class="symptom-label">Pérdida de gusto/olfato</span>
+                    <span class="symptom-points">1 pt</span>
+                </div>
+            </div>
+
+            <div id="result-container">
+                <img id="frankenstein-image" src="" alt="" style="display: none;">
+                <div class="result-text" id="result-text"></div>
+                <div class="result-description" id="result-description"></div>
+            </div>
+
+            <div class="disclaimer">
+                ⚠️ IMPORTANTE: Esta autoevaluación es solo orientativa. No reemplaza la consulta médica profesional. Si presenta síntomas, consulte a su médico.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentScore = 0;
+        let player;
+        let currentVolume = 50;
+
+        // Click sound effect (simple beep)
+        function playClickSound() {
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.value = 800;
+            oscillator.type = 'sine';
+            
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.1);
+        }
+
+        function toggleInfo(index) {
+            playClickSound();
+            const content = document.getElementById('info-' + index);
+            const allContents = document.querySelectorAll('.info-content');
+            
+            allContents.forEach((item, i) => {
+                if (i !== index) {
+                    item.classList.remove('active');
+                }
+            });
+            
+            content.classList.toggle('active');
+        }
+
+        function toggleSymptom(element, points) {
+            playClickSound();
+            const checkbox = element.querySelector('.symptom-checkbox');
+            checkbox.checked = !checkbox.checked;
+            element.classList.toggle('selected');
+            
+            if (checkbox.checked) {
+                currentScore += points;
+            } else {
+                currentScore -= points;
+            }
+            
+            updateScore();
+            checkResult();
+        }
+
+        function updateScore() {
+            document.getElementById('score-number').textContent = currentScore;
+            
+            // Animate score
+            const scoreElement = document.getElementById('score-number');
+            scoreElement.style.transform = 'scale(1.2)';
+            setTimeout(() => {
+                scoreElement.style.transform = 'scale(1)';
+            }, 200);
+        }
+
+        function checkResult() {
+            const resultContainer = document.getElementById('result-container');
+            const resultText = document.getElementById('result-text');
+            const resultDescription = document.getElementById('result-description');
+            const frankensteinImage = document.getElementById('frankenstein-image');
+            
+            if (currentScore >= 6) {
+                // POSITIVO
+                resultContainer.className = 'positive';
+                resultContainer.style.display = 'block';
+                frankensteinImage.src = 'https://agi-prod-file-upload-public-main-use1.s3.amazonaws.com/cfa693c3-cd4c-4865-9945-c4414deeeb22';
+                frankensteinImage.style.display = 'block';
+                resultText.textContent = '🦠 ALTA SOSPECHA DE VARIANTE XFG';
+                resultDescription.innerHTML = '<strong>Resultado: POSITIVO</strong><br><br>Según sus síntomas, existe alta probabilidad de estar infectado con la variante XFG "Frankenstein". Es fundamental que:<br>• Se aísle inmediatamente<br>• Contacte a su médico o servicio de salud<br>• Realice una prueba diagnóstica<br>• Siga las indicaciones médicas';
+            } else if (currentScore > 0) {
+                // INTERMEDIO
+                resultContainer.className = 'negative';
+                resultContainer.style.display = 'block';
+                frankensteinImage.style.display = 'none';
+                resultText.textContent = '⚠️ SOSPECHA BAJA-MODERADA';
+                resultDescription.innerHTML = '<strong>Resultado: NEGATIVO para criterios XFG</strong><br><br>Sus síntomas no cumplen los criterios principales de la variante XFG. Sin embargo, si presenta síntomas respiratorios:<br>• Mantenga precauciones<br>• Considere realizar una prueba<br>• Consulte si los síntomas empeoran';
+            } else {
+                resultContainer.style.display = 'none';
+            }
+        }
+
+        function changeVolume(delta) {
+            playClickSound();
+            const video = document.getElementById('main-video');
+            if (video) {
+                currentVolume = Math.max(0, Math.min(100, currentVolume + delta));
+                video.volume = currentVolume / 100;
+            }
+        }
+
+        let youtubePlayer;
+        let youtubeVolume = 50;
+
+        // Load YouTube IFrame API
+        var tag = document.createElement('script');
+        tag.src = "https://www.youtube.com/iframe_api";
+        var firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+        function onYouTubeIframeAPIReady() {
+            // API is ready
+        }
+
+        function openYouTubeVideo() {
+            playClickSound();
+            window.open('https://youtu.be/trZGo11a1mY', '_blank');
+        }
+    </script>
+</body>
+</html>
